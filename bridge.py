@@ -16,6 +16,8 @@ from pathlib import Path
 import re
 import sqlite3
 import sys
+if sys.platform != 'win32':
+    import resource
 import time
 import weakref
 import uuid
@@ -50,7 +52,7 @@ HOP = {"host", "connection", "upgrade", "keep-alive", "transfer-encoding",
 def emit(event, **fields):
     # Restrict console logs to operational metadata. Never echo upstream bodies,
     # headers, proxy credentials, signed URLs or user/session identifiers.
-    allowed = {"port", "proxied", "transport", "status", "stage", "error_type",
+    allowed = {"port", "proxied", "proxy_mode", "transport", "status", "stage", "error_type",
                "incident_id", "images", "cached", "before_bytes", "after_bytes",
                "bytes", "preparation_seconds", "elapsed_seconds", "seconds",
                "continuation", "checked", "present", "missing", "unknown",
@@ -1213,9 +1215,6 @@ class Bridge:
 
 
 def configure_file_limit():
-    if sys.platform == "win32":
-        return
-    import resource
     # Raise this process to its inherited hard limit; leave global OS limits alone.
     _, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
     resource.setrlimit(resource.RLIMIT_NOFILE, (hard, hard))
@@ -1245,12 +1244,13 @@ def main(on_listening=None):
     parser.add_argument("--trace", action="store_true", help="Record connection IDs and timing in the state directory")
     args = parser.parse_args()
     os.umask(0o077)
-    configure_file_limit()
+    if sys.platform != "win32":
+        configure_file_limit()
     args.state.mkdir(mode=0o700, parents=True, exist_ok=True)
     diagnostics = ConnectionDiagnostics(args.state / "connections.jsonl") if args.trace else None
     if not args.direct and args.proxy is None and sys.platform in ("darwin", "win32"):
         args.proxy = "system"
-    emit("starting", port=args.port, proxied=bool(args.proxy and args.proxy != "system"))
+    emit("starting", port=args.port, proxy_mode="system" if args.proxy == "system" else "manual" if args.proxy else "direct")
     web.run_app(make_app(args.state, args.proxy, diagnostics=diagnostics),
                 host="127.0.0.1", port=args.port, access_log=None, auto_decompress=False, print=on_listening)
 

@@ -1,4 +1,5 @@
 import unittest
+from contextlib import ExitStack
 from unittest.mock import patch
 import tempfile
 from pathlib import Path
@@ -31,9 +32,9 @@ class Routing(unittest.IsolatedAsyncioTestCase):
             writer.write(b'HTTP/1.1 502 Unavailable\r\nContent-Length: 0\r\n\r\n')
             await writer.drain()
             writer.close()
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as cleanup:
             b=bridge.Bridge(Path(tmp),'system')
-            self.addCleanup(b.db.close)
+            cleanup.callback(b.db.close)
             async with aiohttp.ClientSession() as session:
                 b.session=b.websocket_session=session
                 for _ in range(2):
