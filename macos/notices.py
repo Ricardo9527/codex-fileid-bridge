@@ -18,6 +18,8 @@ with out.open('wb') as stream:
         for file in package.files or []:
             if file.name.lower().startswith(('license','copying','notice')) or '.dist-info/licenses/' in str(file):
                 add(package.name,Path(package.locate_file(file)))
+    if sys.platform == 'win32':
+        add('Python', Path(sys.base_prefix)/'LICENSE.txt')
     for relative in ['python@3.14/LICENSE','openssl@3/LICENSE.txt','zstd/LICENSE','mpdecimal/COPYRIGHT.txt','xz/COPYING','xz/COPYING.0BSD']:
         file = brew/relative
         if file.exists():

@@ -196,6 +196,7 @@ class PoolIsolationTests(unittest.IsolatedAsyncioTestCase):
 
 
 
+@unittest.skipIf(sys.platform == 'win32', 'POSIX file descriptor limits')
 class FileLimitTests(unittest.TestCase):
     def test_startup_removes_inherited_256_soft_limit_in_child(self):
         script = """

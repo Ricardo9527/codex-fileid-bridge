@@ -8,7 +8,7 @@ build/pack/bin/python -m pip install -r requirements.lock -r macos/build.lock
 build/pack/bin/python -m unittest discover -q
 build/pack/bin/python -m unittest discover -s macos -q
 bash macos/build.sh
-ditto -x -k dist/Codex-Bridge-0.3.0-macOS-arm64.zip build/check
+ditto -x -k dist/Codex-Bridge-0.4.0-macOS-arm64.zip build/check
 build/pack/bin/python macos/smoke.py 'build/check/Codex Bridge.app'
 ```
 

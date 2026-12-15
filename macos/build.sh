@@ -19,8 +19,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>CodexBridge</string>
 <key>CFBundleIdentifier</key><string>org.codexfileid.bridge.manager</string>
 <key>CFBundleName</key><string>Codex Bridge</string>
-<key>CFBundleShortVersionString</key><string>0.3.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.4.0</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
@@ -50,6 +50,6 @@ if grep -arlF "$HOME/" "$app"; then
   echo 'Unexpected home directory reference in bundle' >&2
   exit 1
 fi
-archive="../dist/Codex-Bridge-0.3.0-macOS-arm64.zip"
+archive="../dist/Codex-Bridge-0.4.0-macOS-arm64.zip"
 ditto -c -k --norsrc --keepParent "$app" "$archive"
 shasum -a 256 "$archive"

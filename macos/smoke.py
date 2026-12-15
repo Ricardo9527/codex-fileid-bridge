@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert result['valid']==0
                 conn = c.http.client.HTTPConnection('127.0.0.1',port,timeout=3)
                 conn.request('GET','/health')
-                assert json.loads(conn.getresponse().read())['revision']=='0.3.0'
+                assert json.loads(conn.getresponse().read())['revision']=='0.4.0'
                 conn.close()
         assert not m.config()
     finally:

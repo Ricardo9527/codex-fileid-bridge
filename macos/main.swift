@@ -43,7 +43,7 @@ final class Model: ObservableObject {
             DispatchQueue.main.async {
                 self.checking = false
                 if let tag=version, tag.range(of:"^v[0-9.]+$",options:.regularExpression) != nil {
-                    self.notice = tag == "v0.3.0" ? "已是最新版本 v0.3.0" : "最新发布为 "+tag+"，请在 GitHub 查看。"
+                    self.notice = tag == "v0.4.0" ? "已是最新版本 v0.4.0" : "最新发布为 "+tag+"，请在 GitHub 查看。"
                 } else {
                     self.notice = "无法读取发布信息，可前往 GitHub 查看 Releases。"
                 }
@@ -119,7 +119,7 @@ final class Model: ObservableObject {
     func enable() {
         let a = NSAlert()
         a.messageText = "启用本地图片桥接？"
-        a.informativeText = "Codex 模型请求、代码、图片和登录凭据将经过这台 Mac 上的桥接。服务直连 ChatGPT，使用你的账号上传图片。配置自动备份，后台服务会随登录启动。若已使用代理或自定义服务，请先核对连接方式。"
+        a.informativeText = "Codex 模型请求、代码、图片和登录凭据将经过这台 Mac 上的桥接。服务跟随系统 HTTP/HTTPS 代理连接 ChatGPT，使用你的账号上传图片。配置自动备份，后台服务会随登录启动。切换代理端口后，新连接会自动跟随。"
         a.addButton(withTitle:"启用")
         a.addButton(withTitle:"取消")
         owner.panel.performClose(nil)
@@ -273,7 +273,7 @@ struct Panel: View {
                     Text("诊断与修复").font(.headline)
                 } else {
                     Text("Codex Bridge").font(.system(size:16,weight:.bold))
-                    Text("v0.3.0").font(.caption).foregroundStyle(.secondary)
+                    Text("v0.4.0").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if m.busy { ProgressView().controlSize(.small) }

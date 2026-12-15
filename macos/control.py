@@ -1,6 +1,5 @@
 """Local manager for the bundled macOS service. No upstream requests."""
 import contextlib
-import fcntl
 import http.client
 import json
 import os
@@ -17,7 +16,7 @@ import tomllib
 BASE = 'http://127.0.0.1:18766/backend-api/codex'
 LABEL = 'org.codexfileid.bridge.service'
 LOGIN = 'org.codexfileid.bridge.manager'
-DOMAIN = f'gui/{os.getuid()}'
+DOMAIN = f'gui/{os.getuid()}' if sys.platform == 'darwin' else ''
 
 
 class Problem(Exception):
@@ -150,6 +149,9 @@ class Manager:
             return 'stopped'
         if not self.agent():
             return 'missing'
+        return self.health()
+
+    def health(self):
         conn = http.client.HTTPConnection('127.0.0.1', self.port, timeout=2)
         try:
             conn.request('GET', '/health')
@@ -271,8 +273,11 @@ class Manager:
         atomic(path, json.dumps(s).encode())
         return s
 
+    def login_enabled(self):
+        return self.login.exists()
+
     def snapshot(self):
-        info = dict(login=self.login.exists(), agent=self.agent())
+        info = dict(login=self.login_enabled(), agent=self.agent())
         try:
             info['route'] = route(self.config())
             if info['route'] == 'bridge' and not (info['agent'] or (self.state/'managed').exists()):
@@ -292,7 +297,13 @@ class Manager:
     def action(self, name):
         self.state.mkdir(parents=True, exist_ok=True, mode=0o700)
         with (self.state/'manager.lock').open('a') as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            if sys.platform == 'win32':
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX)
             error = ''
             try:
                 if name == 'enable':

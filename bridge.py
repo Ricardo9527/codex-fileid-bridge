@@ -14,7 +14,6 @@ from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import re
-import resource
 import sqlite3
 import sys
 import time
@@ -28,6 +27,7 @@ import aiohttp
 import msgspec
 from aiohttp import web, WSMsgType
 import zstandard
+from system_proxy import system_proxy
 
 ROOT = "https://chatgpt.com"
 PREFIX = "/backend-api/codex"
@@ -42,7 +42,7 @@ HTTP_READ_IDLE_TIMEOUT = 300
 WS_CLOSE_TIMEOUT = 2
 WS_HEARTBEAT_INTERVAL = 15
 FILE_TTL_SECONDS = 7 * 24 * 60 * 60
-REVISION = "0.3.0"
+REVISION = "0.4.0"
 HOP = {"host", "connection", "upgrade", "keep-alive", "transfer-encoding",
        "proxy-authorization", "proxy-authenticate", "te", "trailer", "content-length"}
 
@@ -332,6 +332,15 @@ class Bridge:
         self.websocket_slots_used = 0
         self.connection_diagnostics = None
 
+    def proxy_for(self, target):
+        return system_proxy(target) if self.proxy == 'system' else self.proxy
+
+    def diagnostic_proxy(self, target=ROOT):
+        try:
+            return self.proxy_for(target)
+        except (ValueError, OSError):
+            return None
+
     async def lifecycle(self, app):
         trace = aiohttp.TraceConfig()
         trace.on_request_end.append(self.log_handshake_response)
@@ -406,7 +415,7 @@ class Bridge:
     async def api_json(self, stage, url, headers, body):
         try:
             async with self.session.post(url, headers=headers, json=body,
-                                         proxy=self.proxy, allow_redirects=False,
+                                         proxy=self.proxy_for(url), allow_redirects=False,
                                          timeout=aiohttp.ClientTimeout(total=90, connect=CONNECT_TIMEOUT,
                                                                       sock_connect=CONNECT_TIMEOUT)) as response:
                 raw = await response.read()
@@ -430,7 +439,7 @@ class Bridge:
         emit("upload_stage_failed", stage=stage, error_type=type(error).__name__,
              os_error_type=type(cause).__name__ if cause is not None else None,
              os_errno=getattr(cause, "errno", None))
-        detail = connection_failure_message(error, self.proxy, target) or safe_error(str(error)) or type(error).__name__
+        detail = connection_failure_message(error, self.diagnostic_proxy(target), target) or safe_error(str(error)) or type(error).__name__
         return UploadError(f"图片上传失败（{stage}）：{detail}", 504 if isinstance(error, TimeoutError) else 502)
 
     def remember_expiration(self, file_id, metadata):
@@ -489,7 +498,7 @@ class Bridge:
                 "x-ms-blob-content-type": mime}, data
         try:
             async with self.session.request(method, url, data=body, headers=upload_headers,
-                                            proxy=self.proxy, allow_redirects=False,
+                                            proxy=self.proxy_for(url), allow_redirects=False,
                                             timeout=aiohttp.ClientTimeout(total=600, connect=CONNECT_TIMEOUT,
                                                                          sock_connect=CONNECT_TIMEOUT)) as response:
                 raw = await response.read()
@@ -681,7 +690,7 @@ class Bridge:
         async with self.file_check_slots:
             try:
                 async with self.session.get(ROOT + "/backend-api/files/" + quote(file_id, safe=""),
-                        headers=auth, proxy=self.proxy, allow_redirects=False,
+                        headers=auth, proxy=self.proxy_for(ROOT), allow_redirects=False,
                         timeout=aiohttp.ClientTimeout(total=CONNECT_TIMEOUT)) as response:
                     raw = await response.read()
                     if response.status not in (200, 404):
@@ -776,14 +785,14 @@ class Bridge:
                     if status.startswith("http_"):
                         label = "查询接口返回 HTTP " + status.removeprefix("http_")
                     elif status.startswith("network_"):
-                        label = "经代理查询连接失败" if self.proxy else "查询连接失败"
+                        label = "经代理查询连接失败" if self.diagnostic_proxy() else "查询连接失败"
                     else:
                         label = {"timeout": "查询超时", "invalid_response": "查询返回格式异常",
                                  "unknown": "查询未取得结论"}[status]
                     reasons.append(f"{count} 项{label}")
                 action = ("请检查登录状态后重试。" if "http_401" in failures else
                           "查询接口限流，请稍后重试。" if "http_429" in failures else
-                          "请检查或切换当前代理节点后重试。" if self.proxy and any(k.startswith('network_') for k in failures)
+                          "请检查或切换当前代理节点后重试。" if self.diagnostic_proxy() and any(k.startswith('network_') for k in failures)
                           else "请重试当前消息。")
                 detail = (f"文件状态查询失败：{'; '.join(reasons)}。\n"
                           f"已检查 {len(results)}/{len(candidates)} 项：{results.count('present')} 项可查询，"
@@ -797,7 +806,9 @@ class Bridge:
         return terminal_file_event("图片桥接：" + detail + "\n诊断编号：" + diagnostic["incident_id"])
 
     async def health(self, request):
-        return web.json_response({"status": "ok", "version": 2, "revision": REVISION, "image_transport": "file_id",
+        return web.json_response({"status": "ok", "version": 2,
+                                  "proxy_mode": "system" if self.proxy == "system" else "manual" if self.proxy else "direct",
+                                  "proxy_active": bool(self.diagnostic_proxy()), "revision": REVISION, "image_transport": "file_id",
                                   "json_parser": "msgspec", "json_parser_version": msgspec.__version__,
                                   "input_limit_bytes": LIMIT, "websocket_text_storage": "utf8_bytes",
                                   "aiohttp_version": aiohttp.__version__,
@@ -843,11 +854,11 @@ class Bridge:
             return web.json_response({"error": {"type": "file_id_bridge_error", "message": str(error)}}, status=504)
         except TimeoutError as error:
             emit("upstream_connect_timeout")
-            message = connection_failure_message(error, self.proxy) or "Upstream connection timed out"
+            message = connection_failure_message(error, self.diagnostic_proxy()) or "Upstream connection timed out"
             return web.json_response({"error": {"type": "upstream_network_error", "message": message}}, status=504)
         except (ValueError, aiohttp.ClientError, OSError) as error:
             # aiohttp exceptions may include a signed upload URL.
-            network_message = connection_failure_message(error, self.proxy)
+            network_message = connection_failure_message(error, self.diagnostic_proxy())
             message = network_message or safe_error(str(error))
             emit("request_failed", error_type=type(error).__name__, detail=message)
             return web.json_response({"error": {"type": "upstream_network_error" if network_message else "file_id_bridge_error", "message": message}}, status=502)
@@ -876,7 +887,7 @@ class Bridge:
                 async with asyncio.timeout(HTTP_HEADER_TIMEOUT):
                     upstream = await self.session.request(
                         request.method, ROOT + request.raw_path, headers=headers,
-                        data=raw or None, proxy=self.proxy, allow_redirects=False,
+                        data=raw or None, proxy=self.proxy_for(ROOT), allow_redirects=False,
                         timeout=aiohttp.ClientTimeout(total=None, connect=CONNECT_TIMEOUT,
                             sock_connect=CONNECT_TIMEOUT, sock_read=HTTP_READ_IDLE_TIMEOUT))
             except aiohttp.ConnectionTimeoutError:
@@ -1015,7 +1026,7 @@ class Bridge:
             # Bound the complete upgrade, including waiting for response headers.
             async with asyncio.timeout(CONNECT_TIMEOUT):
                 return await self.websocket_session.ws_connect(ROOT + request.raw_path,
-                                                               headers=headers, proxy=self.proxy,
+                                                               headers=headers, proxy=self.proxy_for(ROOT),
                                                                timeout=aiohttp.ClientWSTimeout(ws_close=WS_CLOSE_TIMEOUT),
                                                                compress=15, heartbeat=WS_HEARTBEAT_INTERVAL,
                                                                max_msg_size=LIMIT, autoclose=False)
@@ -1168,7 +1179,7 @@ class Bridge:
                         downstream_close.update(code=1011, message=b"downstream drain timed out")
             except (UploadError, ValueError, aiohttp.ClientError, aiohttp.WebSocketError, OSError) as error:
                 trace_call(diagnostic, "failed", error)
-                network_message = connection_failure_message(error, self.proxy)
+                network_message = connection_failure_message(error, self.diagnostic_proxy())
                 message = str(error) if isinstance(error, ProtocolMismatch) else network_message or safe_error(str(error))
                 emit("websocket_failed", error_type=type(error).__name__, detail=message)
                 relay_error = {"type": "error", "status": getattr(error, "status", 502),
@@ -1202,6 +1213,9 @@ class Bridge:
 
 
 def configure_file_limit():
+    if sys.platform == "win32":
+        return
+    import resource
     # Raise this process to its inherited hard limit; leave global OS limits alone.
     _, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
     resource.setrlimit(resource.RLIMIT_NOFILE, (hard, hard))
@@ -1221,10 +1235,12 @@ def make_app(state, proxy, *, diagnostics=None):
     return app
 
 
-def main():
+def main(on_listening=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=18766)
-    parser.add_argument("--proxy", help="HTTP CONNECT proxy URL (default: direct)")
+    network = parser.add_mutually_exclusive_group()
+    network.add_argument("--proxy", help="Override the system proxy with an HTTP CONNECT proxy URL")
+    network.add_argument("--direct", action="store_true", help="Ignore system proxies")
     parser.add_argument("--state", type=Path, default=Path.home() / ".codex-fileid-bridge")
     parser.add_argument("--trace", action="store_true", help="Record connection IDs and timing in the state directory")
     args = parser.parse_args()
@@ -1232,9 +1248,11 @@ def main():
     configure_file_limit()
     args.state.mkdir(mode=0o700, parents=True, exist_ok=True)
     diagnostics = ConnectionDiagnostics(args.state / "connections.jsonl") if args.trace else None
-    emit("starting", port=args.port, proxied=bool(args.proxy))
+    if not args.direct and args.proxy is None and sys.platform in ("darwin", "win32"):
+        args.proxy = "system"
+    emit("starting", port=args.port, proxied=bool(args.proxy and args.proxy != "system"))
     web.run_app(make_app(args.state, args.proxy, diagnostics=diagnostics),
-                host="127.0.0.1", port=args.port, access_log=None, auto_decompress=False, print=None)
+                host="127.0.0.1", port=args.port, access_log=None, auto_decompress=False, print=on_listening)
 
 
 if __name__ == "__main__":
