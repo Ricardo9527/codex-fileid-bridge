@@ -8,6 +8,8 @@ A local proxy for image-heavy Codex conversations. When Codex resends a screensh
 
 > Independent experimental software. The bridge receives your model requests and credentials in memory and uploads images to ChatGPT using the same account. It depends on undocumented ChatGPT endpoints that may change. Use on a trusted, single-user computer. [Privacy and security](SECURITY.md)
 
+**Compatibility warning** · Copy the repair instruction into a fresh text-only Codex chat. [Recovery guide](MAINTENANCE.md). Detection uses existing requests only. No scheduled probes or automatic updates.
+
 ## Quick start
 
 Tested on macOS with Python 3.14. Use a recent Python 3.14 on macOS or Linux with Git and venv. The service uses POSIX resource APIs. Error messages include Chinese text.
@@ -29,7 +31,7 @@ curl -fsS http://127.0.0.1:18766/health
 codex -c 'openai_base_url="http://127.0.0.1:18766/backend-api/codex"'
 ```
 
-Expect `"status": "ok"` and `"revision": "0.1.0"`. Send a test screenshot twice in separate turns. The terminal reports `images`, `cached`, `before_bytes`, and `after_bytes` for each request. Reuse requires identical prepared image bytes. Native incremental turns can omit the image entirely. A successful health check verifies the local process only.
+Expect `"status": "ok"` and `"revision": "0.2.0"`. Send a test screenshot twice in separate turns. The terminal reports `images`, `cached`, `before_bytes`, and `after_bytes` for each request. Reuse requires identical prepared image bytes. Native incremental turns can omit the image entirely. A successful health check verifies the local process only.
 
 ### Desktop or persistent CLI
 

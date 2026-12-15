@@ -8,6 +8,8 @@
 
 **适用环境**　使用 ChatGPT 登录的 Codex。项目由社区独立维护，依赖可能变化的 ChatGPT 内部文件接口。桥接在内存中处理聊天内容、图片和登录凭据，请在可信的个人电脑上运行。只使用 API Key 的环境缺少这条上传路径所需的账号信息。
 
+**兼容性提示**　如果上传接口返回的结构发生变化，或模型接口明确拒绝 `file_id` 参数，报错里会附带诊断编号和修复指令。复制到新开的纯文字聊天即可。只检查实际请求，不定时探测。详见[维护与应急恢复指南](MAINTENANCE.md)。
+
 ## 安装与试用
 
 已在 macOS、Python 3.14 下测试。建议使用 macOS 或 Linux、Python 3.14、Git 和 venv。程序使用 POSIX 系统接口。
@@ -33,7 +35,7 @@ curl -fsS http://127.0.0.1:18766/health
 codex -c 'openai_base_url="http://127.0.0.1:18766/backend-api/codex"'
 ```
 
-看到 `status` 为 `ok`、`revision` 为 `0.1.0`，说明本机服务已启动。分两次发送同一张测试图，在桥接终端查看 `images`（图片引用数）、`cached`（命中数）和 `before_bytes / after_bytes`（转换前后请求体字节数）。客户端增量发送时也可能直接省略旧图。
+看到 `status` 为 `ok`、`revision` 为 `0.2.0`，说明本机服务已启动。分两次发送同一张测试图，在桥接终端查看 `images`（图片引用数）、`cached`（命中数）和 `before_bytes / after_bytes`（转换前后请求体字节数）。客户端增量发送时也可能直接省略旧图。
 
 ## 桌面版接入与恢复
 

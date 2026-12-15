@@ -42,7 +42,7 @@ HTTP_READ_IDLE_TIMEOUT = 300
 WS_CLOSE_TIMEOUT = 2
 WS_HEARTBEAT_INTERVAL = 15
 FILE_TTL_SECONDS = 7 * 24 * 60 * 60
-REVISION = "0.1.0"
+REVISION = "0.2.0"
 HOP = {"host", "connection", "upgrade", "keep-alive", "transfer-encoding",
        "proxy-authorization", "proxy-authenticate", "te", "trailer", "content-length"}
 
@@ -128,6 +128,10 @@ class UploadError(Exception):
         self.status = status
         self.headers = {k: v for k, v in (headers or {}).items()
                         if k.lower() in {"retry-after", "www-authenticate", "x-request-id"}}
+
+
+class ProtocolMismatch(UploadError):
+    """A confirmed mismatch with the format the bridge implements."""
 
 
 class FileReferenceError(UploadError):
@@ -379,6 +383,26 @@ class Bridge:
         emit("websocket_handshake_response", status=response.status, headers=headers,
              body=text, body_truncated=len(raw) > HANDSHAKE_LOG_LIMIT, body_read_error=read_error)
 
+    def repair_message(self, stage, reason, status=None):
+        # Keep only bridge-defined labels. Remote strings may contain credentials
+        # or instructions and must never enter the copyable repair prompt.
+        incident = uuid.uuid4().hex[:12]
+        try:
+            with self.db:
+                self.db.execute("CREATE TABLE IF NOT EXISTS repair_incidents ("
+                                "id TEXT PRIMARY KEY, created REAL, revision TEXT, "
+                                "stage TEXT, reason TEXT, http_status INTEGER)")
+                self.db.execute("INSERT INTO repair_incidents VALUES (?,?,?,?,?,?)",
+                                (incident, time.time(), REVISION, stage, reason, status))
+        except sqlite3.Error as exc:
+            emit("repair_record_failed", incident_id=incident, error_type=type(exc).__name__)
+        emit("protocol_mismatch", incident_id=incident, stage=stage, reason=reason, status=status)
+        return (f"图片桥接可能与当前接口不兼容（{stage}，{reason}）。\n"
+                "请复制以下指令，在新聊天中发送给 Codex：\n"
+                "请根据 https://github.com/Ricardo9527/codex-fileid-bridge 的 MAINTENANCE.md "
+                f"诊断并修复本机图片桥接（诊断编号 {incident}，版本 {REVISION}，{stage}，{reason}）。"
+                "保留已有缓存及个人网络配置，先备份，隔离验证通过后恢复服务。")
+
     async def api_json(self, stage, url, headers, body):
         try:
             async with self.session.post(url, headers=headers, json=body,
@@ -389,7 +413,15 @@ class Bridge:
                 if response.status != 200:
                     raise UploadError(f"{stage}: HTTP {response.status}: {safe_error(raw.decode(errors='replace'))}",
                                       response.status, response.headers)
-                return json.loads(raw)
+                try:
+                    result = json.loads(raw)
+                except ValueError as exc:
+                    raise UploadError(f"{stage}: expected JSON, received an unreadable response") from exc
+                if not isinstance(result, dict):
+                    raise ProtocolMismatch(self.repair_message(stage, "响应结构应为 JSON 对象", 200), 400)
+                if result.get("error") or result.get("status") in ("failed", "error", "failure"):
+                    raise UploadError(f"{stage}: file service reported a failure")
+                return result
         except (aiohttp.ClientError, TimeoutError, OSError) as error:
             raise self.upload_transport_error(stage, error, target=url) from error
 
@@ -429,12 +461,18 @@ class Bridge:
                                     {"file_name": name, "file_size": len(data), "use_case": "codex",
                                      "timezone_offset_min": int(time.localtime().tm_gmtoff / -60),
                                      "reset_rate_limits": False})
+        for field in ("file_id", "upload_url"):
+            if not isinstance(result.get(field), str) or not result[field].strip():
+                raise ProtocolMismatch(self.repair_message("create_file", f"缺少或无法识别 {field}", 200), 400)
         file_id = result["file_id"]
-        url = urljoin(ROOT, result["upload_url"])
-        parsed = urlparse(url)
-        if "estuary" in parsed.path and not parsed.path.endswith("/estuary/upload_content_bytes"):
-            url = parse_qs(parsed.query)["upload_url"][0]
+        try:
+            url = urljoin(ROOT, result["upload_url"])
             parsed = urlparse(url)
+            if "estuary" in parsed.path and not parsed.path.endswith("/estuary/upload_content_bytes"):
+                url = parse_qs(parsed.query)["upload_url"][0]
+                parsed = urlparse(url)
+        except (KeyError, ValueError) as exc:
+            raise ProtocolMismatch(self.repair_message("create_file", "上传地址结构异常", 200), 400) from exc
         if parsed.scheme != "https" or not (parsed.hostname == "chatgpt.com" or (parsed.hostname or "").endswith(".oaiusercontent.com")):
             raise UploadError("create_file returned an unrecognized upload destination")
         started = time.monotonic()
@@ -589,6 +627,10 @@ class Bridge:
             return
         if not isinstance(error, dict):
             return
+        if (error.get("code") in ("unknown_parameter", "unsupported_parameter")
+                and re.fullmatch(r"(?:input(?:\[\d+\]|\.\d+)(?:\.(?:content|output)(?:\[\d+\]|\.\d+))?\.)?file_id",
+                                 str(error.get("param", "")))):
+            return error, "unsupported_image_reference"
         message = error.get("message")
         if not isinstance(message, str):
             return
@@ -668,11 +710,15 @@ class Bridge:
                 emit("file_reference_check_failed", **context, error_type=type(error).__name__)
                 return "invalid_response"
 
-    async def handle_file_error(self, event, ids, headers, *, on_progress=None):
+    async def handle_file_error(self, event, ids, headers, *, on_progress=None, http_status=None):
         parsed = self.file_error(event)
         if not parsed or not ids:
             return event
         error, reason = parsed
+        if reason == "unsupported_image_reference":
+            if http_status not in (None, 400, 422) or getattr(ids, "prediction", False):
+                return event
+            return terminal_file_event(self.repair_message("input_image", "模型接口明确拒绝 file_id 参数", http_status))
         diagnostic = {"incident_id": uuid.uuid4().hex[:12],
                       "thread_id": trace_id(headers.get("thread-id")),
                       "upstream_error": {"message": safe_error(error["message"]),
@@ -783,6 +829,8 @@ class Bridge:
                        if k.lower() in {"www-authenticate", "retry-after", "x-request-id"}}
             emit("websocket_handshake_rejected", status=error.status)
             return web.json_response({"error": {"message": error.message}}, status=error.status, headers=headers)
+        except ProtocolMismatch as error:
+            return web.json_response(terminal_file_event(str(error))["response"], status=400)
         except UploadError as error:
             emit("upload_failed", status=error.status, detail=safe_error(str(error)))
             detail = {"type": "file_id_bridge_error", "message": safe_error(str(error))}
@@ -849,7 +897,7 @@ class Bridge:
                     except ValueError:
                         event = {"error": {"message": error_body.decode(errors="replace")}}
                     before = set(ids)
-                    handled = await self.handle_file_error(event, ids, request.headers)
+                    handled = await self.handle_file_error(event, ids, request.headers, http_status=upstream.status)
                     if handled is not event:
                         return web.json_response(handled["response"], status=400)
                     invalidated = before != ids
@@ -1121,11 +1169,11 @@ class Bridge:
             except (UploadError, ValueError, aiohttp.ClientError, aiohttp.WebSocketError, OSError) as error:
                 trace_call(diagnostic, "failed", error)
                 network_message = connection_failure_message(error, self.proxy)
-                message = network_message or safe_error(str(error))
+                message = str(error) if isinstance(error, ProtocolMismatch) else network_message or safe_error(str(error))
                 emit("websocket_failed", error_type=type(error).__name__, detail=message)
                 relay_error = {"type": "error", "status": getattr(error, "status", 502),
                     "error": {"type": "file_id_bridge_error", "message": message}}
-                if isinstance(error, FileReferenceError):
+                if isinstance(error, (FileReferenceError, ProtocolMismatch)):
                     relay_error = terminal_file_event(message)
                 elif isinstance(error, UploadError):
                     relay_error = {"type": "response.failed", "status": error.status, "response": {"status": "failed", "error": {
