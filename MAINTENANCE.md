@@ -4,6 +4,12 @@
 
 If you see a compatibility warning, paste the repair instruction into a new text-only chat on the same machine. The incident ID points to local diagnostics. The bridge never sends the instruction or installs a fix on its own.
 
+## Windows 托盘版恢复 · Windows recovery
+
+先退出 Codex 和连接桥接的终端会话，再从托盘选择「诊断与修复」→「恢复原版 Codex」。管理器损坏时，先备份 `%USERPROFILE%\.codex\config.toml`，仅移除工具设置的顶层 `openai_base_url = "http://127.0.0.1:18766/backend-api/codex"`，恢复原地址后重开 Codex。在 Windows 启动应用中核对 CodexFileIDBridge 和 CodexBridgeManager 两项。配置备份位于 `%LOCALAPPDATA%\Codex File ID Bridge\Backups`。不要把备份发到公开仓库。
+
+Close Codex first. Restore only the bridge URL override in the user's Codex config, then reopen Codex. For a broken installation check the two startup entries above. Keep the complete installation folder together.
+
 ## Mac 菜单栏版恢复 · Mac recovery
 
 打开“诊断与修复”，选择“恢复原版 Codex”。用 ⌘Q 完全退出桌面端，等桥接停止后再重开。若管理器也无法启动，先备份 `~/.codex/config.toml`，仅注释本工具添加的顶层 `openai_base_url = "http://127.0.0.1:18766/backend-api/codex"`，恢复此前的地址并重开 Codex。不要覆盖后来修改的其他配置。

@@ -10,24 +10,24 @@ A local proxy for image-heavy Codex conversations. When Codex resends a screensh
 
 **Compatibility warning** · Copy the repair instruction into a fresh text-only Codex chat. [Recovery guide](MAINTENANCE.md). Detection uses existing requests only. No scheduled probes or automatic updates.
 
-## Mac menu bar app
+## Windows tray and Mac menu bar apps
 
-[Download Codex Bridge v0.3.0](https://github.com/Ricardo9527/codex-fileid-bridge/releases/download/v0.3.0/Codex-Bridge-0.3.0-macOS-arm64.zip) · [Release notes and checksum](https://github.com/Ricardo9527/codex-fileid-bridge/releases/tag/v0.3.0) · [Build from source](macos/README.md)
+[Windows x64 ZIP](https://github.com/Ricardo9527/codex-fileid-bridge/releases/download/v0.4.0/Codex-Bridge-0.4.0-Windows-x64.zip) · [Mac Apple Silicon ZIP](https://github.com/Ricardo9527/codex-fileid-bridge/releases/download/v0.4.0/Codex-Bridge-0.4.0-macOS-arm64.zip) · [SHA-256](https://github.com/Ricardo9527/codex-fileid-bridge/releases/tag/v0.4.0)
 
-**Apple Silicon, macOS 26 or later.** Bundled runtime, Simplified Chinese UI. The app is ad hoc signed and has no Apple notarization. macOS may block the download from opening. Verify the source before use.
+Both packages include the runtime and a Simplified Chinese UI. The Windows executable is unsigned. The Mac app is ad hoc signed without Apple notarization. Verify the download before use.
 
-1. Unzip, move the app to Applications and open it. Click the stacked photos icon in the menu bar.
-2. Enable 图片桥接 and confirm. Quit Codex completely with ⌘Q and reopen it.
-3. Check unexpired cache entries, reuse rate and aggregate request size reduction. Separate uploads and transport compression affect actual traffic.
-4. For recovery, open 诊断与修复 and choose 恢复原版 Codex. Quit Codex and reopen it. See [manual recovery](MAINTENANCE.md).
+- **Windows x64** · Extract the entire folder to a stable location, keep `_internal` beside `CodexBridge.exe`, then run the executable. Double-click the tray icon to reopen the panel.
+- **Apple Silicon, macOS 26+** · Move the extracted app to Applications and open it from the menu bar.
 
-仅退出管理器 leaves the bridge running. Before moving or removing the app, turn off login startup and the bridge, close Codex clients and wait for the service to stop. The cache is retained.
+Use ChatGPT sign-in and the default Codex config directory. Restore the original route and stop any other bridge first. Enable 图片桥接 and fully quit and reopen Codex. For recovery, close Codex and choose 诊断与修复 → 恢复原版 Codex. Quitting only the manager keeps the service running. Before moving, replacing or removing the app, turn off login startup, close Codex, disable the bridge and exit the manager. Upgrade in place to preserve paths.
 
-Use the app with ChatGPT sign-in, the default `~/.codex/config.toml` and direct connectivity. If migrating from CLI, restore the original endpoint, reopen Codex and stop the old service first. For an explicit HTTP proxy or custom setup use the CLI below.
+**System proxy** · Both platforms follow manual system HTTP/HTTPS proxy settings and exclusions on new connections. Existing WebSockets stay open. With no manual proxy, normal OS routing applies, including TUN. PAC, WPAD, SOCKS-only and authenticated system proxy settings are unsupported. For networks requiring PAC use an explicit HTTP proxy endpoint via CLI. The manager reports request size reduction before separate uploads and transport compression.
+
+[Recovery](MAINTENANCE.md) · [Mac build](macos/README.md) · [Windows build](windows/README.md)
 
 ## Quick start
 
-Tested on macOS with Python 3.14. Use a recent Python 3.14 on macOS or Linux with Git and venv. The service uses POSIX resource APIs. Error messages include Chinese text.
+Use Python 3.14 and Git. For Windows replace python3 with python and .venv/bin/python with .venv\Scripts\python.exe.
 
 ```sh
 git clone https://github.com/Ricardo9527/codex-fileid-bridge.git
@@ -37,7 +37,7 @@ python3 -m venv .venv
 .venv/bin/python bridge.py
 ```
 
-The bridge listens on IPv4 loopback. Keep that terminal open. For a network that requires an HTTP CONNECT proxy, start the bridge with your own proxy address, for example `.venv/bin/python bridge.py --proxy http://127.0.0.1:7897`. It uses a direct connection by default and ignores proxy environment variables.
+Keep the loopback service running. macOS and Windows use manual system proxy settings. Linux defaults to direct. Shell proxy variables are ignored. Use `--direct` to opt out or `--proxy http://127.0.0.1:7897` to specify your own HTTP proxy.
 
 In another terminal check startup, then try it for one CLI session with ChatGPT sign-in:
 
@@ -46,7 +46,7 @@ curl -fsS http://127.0.0.1:18766/health
 codex -c 'openai_base_url="http://127.0.0.1:18766/backend-api/codex"'
 ```
 
-Expect `"status": "ok"` and `"revision": "0.3.0"`. Send a test screenshot twice in separate turns. The terminal reports `images`, `cached`, `before_bytes`, and `after_bytes` for each request. Reuse requires identical prepared image bytes. Native incremental turns can omit the image entirely. A successful health check verifies the local process only.
+Expect `"status": "ok"` and `"revision": "0.4.0"`. Send a test screenshot twice in separate turns. The terminal reports `images`, `cached`, `before_bytes`, and `after_bytes` for each request. Reuse requires identical prepared image bytes. Native incremental turns can omit the image entirely. A successful health check verifies the local process only.
 
 ### Desktop or persistent CLI
 
