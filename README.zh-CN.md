@@ -10,7 +10,22 @@
 
 **兼容性提示**　如果上传接口返回的结构发生变化，或模型接口明确拒绝 `file_id` 参数，报错里会附带诊断编号和修复指令。复制到新开的纯文字聊天即可。只检查实际请求，不定时探测。详见[维护与应急恢复指南](MAINTENANCE.md)。
 
-## 安装与试用
+## Mac 菜单栏版
+
+[下载 Codex Bridge v0.3.0](https://github.com/Ricardo9527/codex-fileid-bridge/releases/download/v0.3.0/Codex-Bridge-0.3.0-macOS-arm64.zip) · [发布说明与 SHA-256](https://github.com/Ricardo9527/codex-fileid-bridge/releases/tag/v0.3.0)
+
+适用于 **Apple Silicon、macOS 26 及以上**。内置 Python 和桥接服务，界面为简体中文。本地临时签名，未经 Apple 公证，macOS 可能阻止首次打开。请先核对来源，也可以[自行构建](macos/README.md)。
+
+1. 解压并把应用移到“应用程序”。打开后点击顶部菜单栏的叠图图标。
+2. 打开“图片桥接”，确认配置变更。用 ⌘Q 完全退出 Codex 后重开。
+3. 从主页查看有效缓存、图片复用率和累计减少的请求体积。该数值未扣除独立上传和网络压缩，不能当作实际节省的流量。
+4. 遇到故障，打开“诊断与修复”，复制修复指令。文字也发不出去时，先选“恢复原版 Codex”，完全退出并重新打开 Codex。
+
+“仅退出管理器”会保留后台桥接。**卸载或移动应用前**，先关闭登录启动和图片桥接，退出使用它的 Codex 会话，等服务停止后再删除应用。缓存会保留。[维护与手动恢复](MAINTENANCE.md)
+
+菜单栏版适用于默认 `~/.codex/config.toml`、ChatGPT 登录和直连环境。若已装命令行版，先恢复原地址、重开 Codex 并停用旧服务。需要 HTTP 代理或自定义配置时，请使用下面的命令行版。两种方式选一种即可。
+
+## 命令行安装与试用
 
 已在 macOS、Python 3.14 下测试。建议使用 macOS 或 Linux、Python 3.14、Git 和 venv。程序使用 POSIX 系统接口。
 
@@ -35,7 +50,7 @@ curl -fsS http://127.0.0.1:18766/health
 codex -c 'openai_base_url="http://127.0.0.1:18766/backend-api/codex"'
 ```
 
-看到 `status` 为 `ok`、`revision` 为 `0.2.0`，说明本机服务已启动。分两次发送同一张测试图，在桥接终端查看 `images`（图片引用数）、`cached`（命中数）和 `before_bytes / after_bytes`（转换前后请求体字节数）。客户端增量发送时也可能直接省略旧图。
+看到 `status` 为 `ok`、`revision` 为 `0.3.0`，说明本机服务已启动。分两次发送同一张测试图，在桥接终端查看 `images`（图片引用数）、`cached`（命中数）和 `before_bytes / after_bytes`（转换前后请求体字节数）。客户端增量发送时也可能直接省略旧图。
 
 ## 桌面版接入与恢复
 

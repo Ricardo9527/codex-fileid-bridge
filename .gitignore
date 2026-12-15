@@ -13,3 +13,6 @@ state*/
 data/
 .DS_Store
 .project-library/
+
+build/
+dist/

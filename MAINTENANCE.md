@@ -4,6 +4,14 @@
 
 If you see a compatibility warning, paste the repair instruction into a new text-only chat on the same machine. The incident ID points to local diagnostics. The bridge never sends the instruction or installs a fix on its own.
 
+## Mac 菜单栏版恢复 · Mac recovery
+
+打开“诊断与修复”，选择“恢复原版 Codex”。用 ⌘Q 完全退出桌面端，等桥接停止后再重开。若管理器也无法启动，先备份 `~/.codex/config.toml`，仅注释本工具添加的顶层 `openai_base_url = "http://127.0.0.1:18766/backend-api/codex"`，恢复此前的地址并重开 Codex。不要覆盖后来修改的其他配置。
+
+For manual recovery, back up `~/.codex/config.toml`, remove only the top-level URL override added by this app, restore your previous endpoint and reopen Codex. Close any CLI sessions still using the bridge. The Mac app uses the public CLI cache directory and stores configuration backups under `~/Library/Application Support/Codex File ID Bridge/Backups/`.
+
+如需彻底移除，先关闭管理器登录启动并恢复默认地址。确认没有客户端仍依赖桥接，再移除该应用专属的 `~/Library/LaunchAgents/org.codexfileid.bridge.service.plist` 和 `org.codexfileid.bridge.manager.plist`（若存在）。重登后检查旧服务未运行，再删除应用。升级时先关闭桥接并保持应用安装位置相同。应用包内文件受签名保护，在源码副本修复并重新打包。
+
 ## 如果纯文字也发不出去
 
 先确认实际监听地址和启动方式。使用 ChatGPT 登录、仅为桥接设置了顶层 `openai_base_url` 的用户，可在终端临时开一个直连会话。此命令仅覆盖这次启动的地址，保留配置文件。自定义服务商或必须使用特定路由时，沿用安装桥接前的地址和网络设置。

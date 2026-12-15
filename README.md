@@ -10,6 +10,21 @@ A local proxy for image-heavy Codex conversations. When Codex resends a screensh
 
 **Compatibility warning** · Copy the repair instruction into a fresh text-only Codex chat. [Recovery guide](MAINTENANCE.md). Detection uses existing requests only. No scheduled probes or automatic updates.
 
+## Mac menu bar app
+
+[Download Codex Bridge v0.3.0](https://github.com/Ricardo9527/codex-fileid-bridge/releases/download/v0.3.0/Codex-Bridge-0.3.0-macOS-arm64.zip) · [Release notes and checksum](https://github.com/Ricardo9527/codex-fileid-bridge/releases/tag/v0.3.0) · [Build from source](macos/README.md)
+
+**Apple Silicon, macOS 26 or later.** Bundled runtime, Simplified Chinese UI. The app is ad hoc signed and has no Apple notarization. macOS may block the download from opening. Verify the source before use.
+
+1. Unzip, move the app to Applications and open it. Click the stacked photos icon in the menu bar.
+2. Enable 图片桥接 and confirm. Quit Codex completely with ⌘Q and reopen it.
+3. Check unexpired cache entries, reuse rate and aggregate request size reduction. Separate uploads and transport compression affect actual traffic.
+4. For recovery, open 诊断与修复 and choose 恢复原版 Codex. Quit Codex and reopen it. See [manual recovery](MAINTENANCE.md).
+
+仅退出管理器 leaves the bridge running. Before moving or removing the app, turn off login startup and the bridge, close Codex clients and wait for the service to stop. The cache is retained.
+
+Use the app with ChatGPT sign-in, the default `~/.codex/config.toml` and direct connectivity. If migrating from CLI, restore the original endpoint, reopen Codex and stop the old service first. For an explicit HTTP proxy or custom setup use the CLI below.
+
 ## Quick start
 
 Tested on macOS with Python 3.14. Use a recent Python 3.14 on macOS or Linux with Git and venv. The service uses POSIX resource APIs. Error messages include Chinese text.
@@ -31,7 +46,7 @@ curl -fsS http://127.0.0.1:18766/health
 codex -c 'openai_base_url="http://127.0.0.1:18766/backend-api/codex"'
 ```
 
-Expect `"status": "ok"` and `"revision": "0.2.0"`. Send a test screenshot twice in separate turns. The terminal reports `images`, `cached`, `before_bytes`, and `after_bytes` for each request. Reuse requires identical prepared image bytes. Native incremental turns can omit the image entirely. A successful health check verifies the local process only.
+Expect `"status": "ok"` and `"revision": "0.3.0"`. Send a test screenshot twice in separate turns. The terminal reports `images`, `cached`, `before_bytes`, and `after_bytes` for each request. Reuse requires identical prepared image bytes. Native incremental turns can omit the image entirely. A successful health check verifies the local process only.
 
 ### Desktop or persistent CLI
 

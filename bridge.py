@@ -42,7 +42,7 @@ HTTP_READ_IDLE_TIMEOUT = 300
 WS_CLOSE_TIMEOUT = 2
 WS_HEARTBEAT_INTERVAL = 15
 FILE_TTL_SECONDS = 7 * 24 * 60 * 60
-REVISION = "0.2.0"
+REVISION = "0.3.0"
 HOP = {"host", "connection", "upgrade", "keep-alive", "transfer-encoding",
        "proxy-authorization", "proxy-authenticate", "te", "trailer", "content-length"}
 
@@ -1221,7 +1221,7 @@ def make_app(state, proxy, *, diagnostics=None):
     return app
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=18766)
     parser.add_argument("--proxy", help="HTTP CONNECT proxy URL (default: direct)")
@@ -1235,3 +1235,7 @@ if __name__ == "__main__":
     emit("starting", port=args.port, proxied=bool(args.proxy))
     web.run_app(make_app(args.state, args.proxy, diagnostics=diagnostics),
                 host="127.0.0.1", port=args.port, access_log=None, auto_decompress=False, print=None)
+
+
+if __name__ == "__main__":
+    main()
