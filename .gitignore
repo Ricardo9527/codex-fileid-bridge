@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite*
+*.db
+*.log
+*.jsonl*
+*.env
+.env.*
+auth.json
+config.toml
+state*/
+data/
+.DS_Store
+.project-library/

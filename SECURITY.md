@@ -1,0 +1,9 @@
+# Security and privacy
+
+This unofficial local proxy receives sensitive Codex requests, including ChatGPT authorization headers, in memory. Run only code you trust. It forwards model requests to chatgpt.com and sends image bytes to ChatGPT or the provided HTTPS upload URL on an oaiusercontent.com subdomain. An optional HTTP CONNECT proxy is used for outbound requests.
+
+The listener binds to 127.0.0.1. It has no separate local authentication or fixed input size limit. Other local processes can access the listener. Use a trusted single-user machine, keep the port private, and restore the original Codex endpoint before stopping the service. A process taking over that port could receive subsequent requests. Large inputs can consume substantial memory.
+
+Protect the state directory like other account data. SQLite stores account and image hashes, remote file IDs and timestamps. Standard output includes operational statistics. Optional connection tracing also stores thread IDs and connection metadata. Share only redacted diagnostics. Never attach your database, auth files, private images, signed URLs, or full conversation logs to a public issue.
+
+Please use GitHub private vulnerability reporting if enabled, or open an issue requesting private contact without disclosing sensitive details.
